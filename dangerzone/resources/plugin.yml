@@ -1,0 +1,18 @@
+name: DangerZone
+version: 1.3.1
+api-version: '1.21'
+main: com.syatiku.dangerzone.DangerZonePlugin
+description: スポーン地点から離れるほど敵が強くなる
+authors: [Nyapico_]
+softdepend: [Oraxen, Vault]
+commands:
+  danger:
+    description: 現在地の危険度を確認する
+    usage: /danger [at <x> <z>|look|reload]
+permissions:
+  dangerzone.use:
+    description: 危険度の確認コマンドを使える
+    default: true
+  dangerzone.admin:
+    description: reload / look などの管理コマンドを使える
+    default: op

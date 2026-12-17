@@ -1,0 +1,237 @@
+# =====================================================================
+#  DangerZone - config.yml
+#  ワールドスポーンから離れるほど敵Mobが強くなる
+#
+#  ・危険度はMobのスポーン時に一度だけ判定して個体に焼き付ける
+#  ・すでに強化済みの個体は、この設定を変えても能力が変わらない
+#    （リログ・再起動での多重適用を防ぐため。新しくスポーンした個体から反映される）
+#  ・このプラグインはブロックを一切壊さない・置かない（有効化する設定も存在しない）
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# 基準点と刻み幅
+# ---------------------------------------------------------------------
+origin:
+  # true: ワールドスポーン地点を基準にする（/setworldspawn で動いたら /danger reload で再取得）
+  use-world-spawn: true
+  # 任意座標を基準にしたい場合。enabled: true にすると use-world-spawn より優先される
+  override:
+    enabled: false
+    x: 0
+    z: 0
+
+# 危険度が1段階上がるまでの水平距離（ブロック）。0以下を書くと 2000 にフォールバックする
+interval: 2000
+
+# 危険度の上限（1〜5）。3 にすれば3段階運用になる
+max-level: 5
+
+# 危険度を有効にするワールド。ここに無いワールドは常に危険度0（ネザー・エンドはデフォルト無効）
+worlds:
+  - world
+
+# ---------------------------------------------------------------------
+# 対象Mob
+# ---------------------------------------------------------------------
+targets:
+  # 強化しないMob（ボス級）。EntityType の名前で書く
+  excluded-types:
+    - ENDER_DRAGON
+    - WITHER
+    - WARDEN
+    - ELDER_GUARDIAN
+  # 子Mobを対象外にする
+  exclude-baby: true
+  # 強化対象にするスポーン理由。ここに無い理由でのスポーンは一切強化しない
+  #
+  # SPAWNER（スポナー）/ BREEDING / SLIME_SPLIT / REINFORCEMENTS は意図的に除外している。
+  # トラップやスポナー小屋で強化個体を無限に量産できてしまうため。
+  #
+  # SPAWNER_EGG（スポーンエッグ）と COMMAND（/summon）は動作確認のために入れてある。
+  # これが無いと、危険度の高い場所でスポーンエッグを使っても一切強化されず、
+  # プラグインが壊れているように見える。
+  spawn-reasons:
+    - NATURAL
+    - CHUNK_GEN
+    - PATROL
+    - RAID
+    - VILLAGE_INVASION
+    - SPAWNER_EGG
+    - COMMAND
+
+# ---------------------------------------------------------------------
+# ステータス強化
+#   health / damage / speed / follow-range … 基礎値への「倍率」
+#   armor / toughness / knockback-resistance … 基礎値への「加算」
+#
+#   移動速度だけは特に控えめにすること。速すぎるMobはチャンク読み込みが
+#   追いつかず地面に埋まる・瞬間移動して見えるといった破綻を起こす
+#
+#   ゾンビ（体力20 / 攻撃3.0 / 速度0.23 / 防具2.0）を基準にした場合の目安:
+#     危険度1 体力30  攻撃3.8   危険度2 体力40  攻撃4.5
+#     危険度3 体力55  攻撃5.4   危険度4 体力75  攻撃6.6
+#     危険度5 体力100 攻撃8.3（速度0.2645・防具14.0）
+# ---------------------------------------------------------------------
+levels:
+  level-1: { health: 1.50, damage: 1.25, speed: 1.03, armor: 2.0, toughness: 0.0, knockback-resistance: 0.05, follow-range: 1.2 }
+  level-2: { health: 2.00, damage: 1.50, speed: 1.05, armor: 4.0, toughness: 1.0, knockback-resistance: 0.10, follow-range: 1.3 }
+  level-3: { health: 2.75, damage: 1.80, speed: 1.08, armor: 6.0, toughness: 2.0, knockback-resistance: 0.15, follow-range: 1.4 }
+  level-4: { health: 3.75, damage: 2.20, speed: 1.11, armor: 9.0, toughness: 3.0, knockback-resistance: 0.25, follow-range: 1.5 }
+  level-5: { health: 5.00, damage: 2.75, speed: 1.15, armor: 12.0, toughness: 5.0, knockback-resistance: 0.35, follow-range: 1.6 }
+
+# ---------------------------------------------------------------------
+# 絶対上限（levels に何を書かれてもここで頭打ちにする）
+# ---------------------------------------------------------------------
+caps:
+  health: 200.0
+  damage: 30.0
+  speed: 0.32              # 触るときは慎重に。上げすぎるとMobが地面に埋まる
+  armor: 20.0
+  toughness: 12.0
+  knockback-resistance: 0.8
+  follow-range: 48.0
+
+# ---------------------------------------------------------------------
+# 特性（危険度4/5の個体だけが確率で持つ）
+# ---------------------------------------------------------------------
+traits:
+  enabled: true
+  # 特性の周期処理を回す間隔（tick）。小さくすると重くなる
+  tick-interval: 10
+  # この距離（ブロック）内にプレイヤーが1人もいない個体は周期処理を完全にスキップする
+  activation-range: 48.0
+
+  # 発現率と同時所持数
+  level-4: { chance: 0.12, max-count: 1 }
+  level-5: { chance: 0.40, max-count: 2 }
+
+  # weight = 出やすさ（相対値）。0 または enabled: false で候補から外れる
+  list:
+    # 突進: 数秒おきにターゲットへ突っ込み、接触時に追加ダメージ
+    charge:      { enabled: true, weight: 10, cooldown-ticks: 100, power: 0.9, bonus-damage-multiplier: 1.5, min-range: 3.0, max-range: 16.0 }
+    # 瞬間移動: 被弾時に確率で攻撃者の背後へ跳ぶ（転送先の安全確認あり）
+    blink:       { enabled: true, weight: 8,  cooldown-ticks: 60,  chance: 0.25, distance: 3.0 }
+    # 召喚: 同種の雑魚を呼ぶ。召喚された個体は召喚できない＋同時存在数の上限あり
+    summoner:    { enabled: true, weight: 4,  cooldown-ticks: 300, count: 2, max-alive: 4, spread: 2.0 }
+    # 射撃: 距離を取ると矢を撃ってくる
+    volley:      { enabled: true, weight: 8,  cooldown-ticks: 60,  min-range: 8.0, speed: 1.4 }
+    # 自爆: 死亡時に爆発。ブロックは一切壊さない・火もつかない
+    detonator:   { enabled: true, weight: 6,  power: 2.0, damage: 6.0, radius: 4.0, knockback: 0.9 }
+    # 吸血: 与えたダメージの一部で自己回復
+    lifesteal:   { enabled: true, weight: 10, ratio: 0.3 }
+    # 棘: 近接で殴られた側にも反射ダメージ
+    thorns:      { enabled: true, weight: 10, ratio: 0.25 }
+    # 毒牙: 攻撃を当てた相手に毒/衰弱/鈍化のいずれかを付与
+    venom:       { enabled: true, weight: 10, duration-ticks: 100, amplifier: 0 }
+    # 冷気オーラ: 周囲のプレイヤーに移動速度低下を継続付与
+    chill:       { enabled: true, weight: 8,  radius: 8.0, amplifier: 0, duration-ticks: 60 }
+    # 弾き: 飛び道具を確率で無効化
+    deflect:     { enabled: true, weight: 8,  chance: 0.3 }
+    # 再生: 戦闘から離れると急速に回復
+    regenerator: { enabled: true, weight: 8,  delay-ticks: 100, heal: 1.0 }
+    # 重装: 防具一式を装備。ドロップ率は常に0（増殖防止）
+    armored:     { enabled: true, weight: 6,  material: DIAMOND }
+    # 鼓舞: 周囲の敵Mobにポーション効果を配る（属性は触らない＝青天井にならない）
+    buffer:
+      enabled: true
+      weight: 6
+      radius: 12.0
+      interval-ticks: 40       # 付与間隔
+      duration-ticks: 60       # 効果時間。interval-ticks より長くすること
+      only-enhanced: false     # true にすると本プラグイン管理下のMobだけを強化する
+      buffs:
+        - { type: STRENGTH, amplifier: 0 }
+        - { type: SPEED, amplifier: 0 }
+        - { type: RESISTANCE, amplifier: 0 }
+
+# ---------------------------------------------------------------------
+# 武器（自作の Oraxen アイテムを ID で参照するだけ。定義は持たない）
+#   Oraxen が未導入 / ID が存在しない場合は、警告を出して武器付与だけスキップする
+#   現在サーバーにあるID例: dom_sword / frying_pan / pukupukuhou
+# ---------------------------------------------------------------------
+weapons:
+  enabled: true
+  drop-chance: 0.03          # 倒したときに落ちる確率（増殖防止のため必ず明示設定される）
+  level-4: { chance: 0.25, items: [] }
+  level-5: { chance: 0.60, items: [] }
+
+# ---------------------------------------------------------------------
+# 報酬
+# ---------------------------------------------------------------------
+rewards:
+  # プレイヤーが与えたダメージがMobの最大体力のこの割合未満なら報酬倍率をかけない
+  # （トラップ放置での荒稼ぎ防止）。0.0 で実質無効化
+  player-damage-threshold: 0.3
+  # 添字 = 危険度（0〜5）
+  drops: [1.0, 1.15, 1.3, 1.5, 1.8, 2.2]
+  xp:    [1.0, 1.2, 1.4, 1.7, 2.1, 2.6]
+  # 危険度4/5専用のレアドロップ
+  #   item: Material 名 / oraxen: Oraxen の item ID。どちらか一方だけを書く
+  rare-drops:
+    enabled: true
+    level-4:
+      - { item: DIAMOND, amount: 1, chance: 0.05 }
+      - { item: EMERALD, amount: 2, chance: 0.10 }
+    level-5:
+      - { item: DIAMOND, amount: 2, chance: 0.12 }
+      - { item: NETHERITE_SCRAP, amount: 1, chance: 0.03 }
+      - { item: ENCHANTED_BOOK, amount: 1, chance: 0.04 }
+
+# ---------------------------------------------------------------------
+# 死亡ドロップの延命
+#   item-despawn-rate を下げているワールドで、死亡ドロップの消滅だけを1回先送りする。
+#   最初の消滅イベントをキャンセルすると経過時間が0に戻る仕様を使うため、
+#   延命後の寿命は item-despawn-rate のちょうど2倍になる（3000tick 設定なら5分）。
+#   永久化は一切しないので、再起動してもアイテムが残留し続けることはない
+# ---------------------------------------------------------------------
+death-drops:
+  # false にすると印付け・延命とも完全に止まる
+  extend-once: true
+  # 死亡ドロップに印を付けるワールド（ホワイトリスト）。ここに無いワールドは通常の消滅時間のまま
+  worlds:
+    - Main
+    - Sigen
+
+# ---------------------------------------------------------------------
+# Sigen（資源ワールド）の死亡ルール
+#   ・対象ワールドで死んでも持ち物・経験値は失わない（KeepInventory 相当）
+#   ・ただし mining プラグインの「宝石」だけはインベントリから抜いて地面に落とす
+#     （宝石ポーチの中身も対象。ポーチ本体は残り、中の宝石だけが落ちる）
+#   ・プレイヤーに殺された場合のみ、被害者の所持金 × money-share を殺した側へ移す
+#     （Vault 経由。Vault が入っていなければ金銭の移動だけスキップされる）
+#   戦争ルール（NationSystem）の KeepInv が先に効いている死亡には一切干渉しない
+# ---------------------------------------------------------------------
+sigen-death:
+  enabled: true
+  # このルールを適用するワールド（ホワイトリスト）
+  worlds:
+    - Sigen
+    - Sigen_nether
+  # 殺した側へ移す所持金の割合（0.05 = 5%）。0 以下で金銭移動なし。端数は切り捨て
+  money-share: 0.05
+  # false にすると宝石も保持される（落とさない）
+  drop-gems: true
+  # 宝石ポーチ（mining の gem_pouch）の中身も落とすか。
+  # false にするとポーチに入れた宝石だけは奪われない（1.2.0 までの挙動に戻る）。
+  # drop-gems: false のときはこちらの値に関係なく何も落とさない
+  drop-pouch-gems: true
+
+# ---------------------------------------------------------------------
+# メッセージ（MiniMessage 形式。書式が壊れていてもプレーン文字で表示される）
+#   使えるプレースホルダ: <level> <distance> <remain> <x> <z> <traits> <entity>
+# ---------------------------------------------------------------------
+messages:
+  prefix: "<gray>[<red>危険度<gray>]</gray> "
+  current: "現在地の危険度: <red><level></red>（基準点から <white><distance></white> ブロック）"
+  at: "座標 <white><x>, <z></white> の危険度: <red><level></red>（基準点から <white><distance></white> ブロック）"
+  next: "次の境界まで あと <white><remain></white> ブロック"
+  max: "ここが最高危険度です"
+  disabled-world: "このワールドでは危険度は無効です"
+  reloaded: "<green>config を再読み込みしました"
+  no-permission: "<red>権限がありません"
+  players-only: "<red>このコマンドはプレイヤーのみ実行できます"
+  invalid-number: "<red>座標は数値で指定してください: /danger at <x> <z>"
+  usage: "<gray>/danger | /danger at <x> <z> | /danger look | /danger reload"
+  look-none: "<gray>視線の先に対象のMobがいません"
+  look-vanilla: "<gray><entity> は強化されていません（危険度0）"
+  look-info: "<white><entity></white> 危険度: <red><level></red> / 特性: <yellow><traits></yellow>"
